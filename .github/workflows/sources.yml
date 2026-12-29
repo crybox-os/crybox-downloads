@@ -1,0 +1,34 @@
+# Publishes the source code of the free software included in CryBox, once the owner has approved it.
+name: Publish the sources
+run-name: Publish ${{ inputs.name }}
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Name, such as sources-1 (the files wait in the draft called draft-sources-1)
+        required: true
+permissions: {}
+concurrency: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: signing # waits for the owner's approval
+    permissions:
+      contents: write
+    steps:
+      - name: Check the files and publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ inputs.name }}
+        run: |
+          [[ "$NAME" =~ ^sources-[0-9]+$ ]] || { echo "unexpected name"; exit 1; }
+          mkdir files && cd files
+          gh release download "draft-$NAME"
+          sha256sum -c "$NAME.sha256"
+          printf '%s\n' "Free software included in CryBox OS, with its licenses and our changes." \
+            "Linux: \`cat $NAME.tar.* | tar -x\`" > ../notes
+          gh release create "$NAME" --draft --latest=false --target "$GITHUB_SHA" \
+            --title "Source code of the free software ($NAME)" --notes-file ../notes "$NAME".*
+          gh release edit "$NAME" --draft=false --latest=false
+          gh release delete "draft-$NAME" --yes
