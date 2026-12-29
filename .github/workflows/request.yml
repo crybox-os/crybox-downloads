@@ -1,0 +1,12 @@
+# Runs on the "request" branch, where the build leaves the list to sign. It only wakes publish.yml,
+# which always comes from "main": nothing on the "request" branch can change what gets signed or how.
+name: Request
+on:
+  push:
+    branches: [request]
+permissions: {}
+jobs:
+  received:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo received

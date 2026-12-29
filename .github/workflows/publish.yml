@@ -1,0 +1,52 @@
+# Signs and publishes a CryBox version, once the owner has approved it.
+name: Publish a version
+on:
+  workflow_run:
+    workflows: [Request]
+    types: [completed]
+permissions: {}
+concurrency: publish
+jobs:
+  show:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'request' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      request: ${{ steps.read.outputs.request }}
+      title: ${{ steps.read.outputs.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: request
+          persist-credentials: false
+      - id: read
+        run: python3 publish.py show request/catalog.txt
+  publish:
+    needs: show
+    name: "Publish ${{ needs.show.outputs.title }}"
+    runs-on: ubuntu-latest
+    environment: signing # waits for the owner's approval; the keys do not exist before it
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CarlDupuy/crybox-os
+          ref: candidat
+          ssh-key: ${{ secrets.CANDIDATE_KEY }}
+          path: candidate
+          persist-credentials: false
+      - name: Check, sign and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEM_KEY: ${{ secrets.SYSTEM_KEY }}
+          REQUEST: ${{ needs.show.outputs.request }}
+        run: python3 publish.py sign candidate
