@@ -15,6 +15,7 @@ jobs:
     outputs:
       request: ${{ steps.read.outputs.request }}
       title: ${{ steps.read.outputs.title }}
+      big: ${{ steps.read.outputs.big }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,6 +26,8 @@ jobs:
           path: request
           persist-credentials: false
       - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 publish.py show request/catalog.txt
   publish:
     needs: show
@@ -44,9 +47,18 @@ jobs:
           ssh-key: ${{ secrets.CANDIDATE_KEY }}
           path: candidate
           persist-credentials: false
+      # A big game waits in a branch of its own, and only the first time
+      - if: needs.show.outputs.big
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CarlDupuy/crybox-os
+          ref: ${{ needs.show.outputs.big }}
+          ssh-key: ${{ secrets.CANDIDATE_KEY }}
+          path: big
+          persist-credentials: false
       - name: Check, sign and publish
         env:
           GH_TOKEN: ${{ github.token }}
           SYSTEM_KEY: ${{ secrets.SYSTEM_KEY }}
           REQUEST: ${{ needs.show.outputs.request }}
-        run: python3 publish.py sign candidate
+        run: python3 publish.py sign candidate big
